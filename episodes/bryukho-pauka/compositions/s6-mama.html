@@ -1,0 +1,201 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #140e18;
+    }
+    #s6-cv {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1080" data-height="1920">
+    <canvas id="s6-cv" width="1080" height="1920"></canvas>
+  </div>
+  <script>
+    (function () {
+      const A = window.ART,
+        T = window.W3.T,
+        W3 = window.W3;
+      const DUR = 9.3;
+      const ctx = document.getElementById("s6-cv").getContext("2d");
+      const st = { t: 0 };
+
+      /* ---------- the leg room: a huge leg cylinder with hatch No.7 ---------- */
+      const sc = new T.Scene();
+      sc.background = new T.Color("#120c12");
+      sc.fog = new T.FogExp2("#1a1014", 0.05);
+      const hemi = new T.HemisphereLight(0x8a6a80, 0x140a0c, 0.5);
+      sc.add(hemi);
+      const work = new T.PointLight(0xffb060, 45, 22, 1.7);
+      work.position.set(3.5, 5, 4);
+      work.castShadow = true;
+      work.shadow.mapSize.set(1024, 1024);
+      sc.add(work);
+      const back = new T.PointLight(0xffa040, 30, 12, 1.6);
+      back.position.set(1.5, 3, -1);
+      sc.add(back);
+      const leg = new T.Mesh(new T.CylinderGeometry(5, 5, 30, 64), W3.mat("#7a3e24", { roughness: 0.55, metalness: 0.5 }));
+      leg.position.set(0, 8, -5);
+      leg.receiveShadow = true;
+      sc.add(leg);
+      for (let k = 0; k < 7; k++) {
+        const band = new T.Mesh(new T.TorusGeometry(5.05, 0.12, 8, 64), W3.mat("#4a2414", { metalness: 0.6, roughness: 0.4 }));
+        band.rotation.x = Math.PI / 2;
+        band.position.set(0, -1 + k * 2.6, -5);
+        sc.add(band);
+      }
+      const HY = 2.4;
+      const rim = new T.Mesh(new T.TorusGeometry(1.25, 0.2, 14, 48), W3.mat("#2a1a18", { metalness: 0.7, roughness: 0.35 }));
+      rim.position.set(0, HY, 0.05);
+      const hole = new T.Mesh(new T.CircleGeometry(1.2, 48), new T.MeshBasicMaterial({ color: "#040205" }));
+      hole.position.set(0, HY, 0.02);
+      sc.add(rim, hole);
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const bolt = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), W3.mat("#c47a45", { metalness: 0.7 }));
+        bolt.position.set(Math.cos(a) * 1.5, HY + Math.sin(a) * 1.5, 0.1);
+        sc.add(bolt);
+      }
+      const hinge = new T.Group();
+      hinge.position.set(-1.2, HY, 0.12);
+      const door = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 0.16, 48), W3.mat("#a95b30", { metalness: 0.55, roughness: 0.45 }));
+      door.rotation.x = Math.PI / 2;
+      door.position.x = 1.2;
+      const wheel = new T.Mesh(new T.TorusGeometry(0.55, 0.06, 8, 32), W3.mat("#2b2235", { metalness: 0.7 }));
+      wheel.position.set(1.2, 0, 0.12);
+      hinge.add(door, wheel);
+      W3.shadowy(hinge);
+      sc.add(hinge);
+      const seven = W3.canvasTex(256, 256, (x) => {
+        x.clearRect(0, 0, 256, 256);
+        x.fillStyle = "rgba(243,230,207,0.85)";
+        x.font = "700 230px Oswald, sans-serif";
+        x.textAlign = "center";
+        x.fillText("7", 128, 220);
+      });
+      const sevenM = new T.Mesh(new T.PlaneGeometry(1.8, 1.8), new T.MeshStandardMaterial({ map: seven, transparent: true, roughness: 0.8 }));
+      sevenM.position.set(0, HY + 2.6, 0.12);
+      sc.add(sevenM);
+      const floor = new T.Mesh(new T.PlaneGeometry(40, 30), W3.mat("#1a1214", { roughness: 0.7, metalness: 0.4 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.6;
+      floor.receiveShadow = true;
+      sc.add(floor);
+      const step = new T.Mesh(new T.BoxGeometry(2.4, 0.3, 1.2), W3.mat("#2a2028", { metalness: 0.5 }));
+      step.position.set(0, HY - 1.5, 0.7);
+      sc.add(step);
+
+      const mama = W3.person(1.85, "#160d12", { ponytail: true, wrench: true });
+      sc.add(mama);
+      const tayaSit = W3.person(1.15, "#0e0a0e");
+      tayaSit.userData.pose(0, 0, 0);
+      tayaSit.children[3].rotation.x = -1.45;
+      tayaSit.children[5].rotation.x = -1.45;
+      const scarfBit = new T.Mesh(new T.TorusGeometry(0.1, 0.05, 6, 16), W3.mat("#b8432c"));
+      scarfBit.rotation.x = Math.PI / 2;
+      scarfBit.position.y = 1.0;
+      tayaSit.add(scarfBit);
+      sc.add(tayaSit);
+      const g = W3.girl();
+      g.group.scale.setScalar(0.42);
+      sc.add(g.group);
+
+      /* ---------- the leg walking again (exterior) ---------- */
+      const es = new T.Scene();
+      es.background = new T.Color("#120e1e");
+      es.fog = new T.FogExp2("#1c1630", 0.04);
+      es.add(new T.HemisphereLight(0x8070b0, 0x140c18, 0.8));
+      const ek = new T.DirectionalLight(0xffcfa0, 1.4);
+      ek.position.set(8, 16, 12);
+      es.add(ek);
+      const efloor = W3.groundPlane(80, 40, 4, "#251e3c", "#3c3160", 0.9);
+      es.add(efloor);
+      const espider = W3.spider();
+      es.add(espider.group);
+      const puff = W3.dust(120, [3, 1.5, 3], 66, "#9a88c0", 0.08);
+      es.add(puff);
+
+      const cam = W3.camera(40);
+      function draw() {
+        const t = st.t;
+        if (t < 5.0 || t >= 7.0) {
+          const shake = Math.max(0, 1 - Math.abs(t - 4.27) / 0.3) * 0.06;
+          let close = 0;
+          if (t < 2.15) {
+            // mama, backlit, the girl's head in the foreground
+            mama.visible = true;
+            mama.position.set(0.9, -0.6, 2.2);
+            mama.rotation.y = -0.5;
+            mama.userData.pose(0, 0, 0);
+            g.group.visible = true;
+            g.group.position.set(-0.9, 0.1, 5.2);
+            g.group.rotation.y = Math.PI - 0.5;
+            g.update({ lookUp: 0.8 });
+            tayaSit.visible = false;
+            cam.position.set(-0.6, 0.2, 9 - t * 0.2);
+            cam.lookAt(0.6, 1.3, 2);
+          } else if (t < 5.0) {
+            g.group.visible = false;
+            tayaSit.visible = false;
+            const into = A.ease.inOut((t - 2.55) / 1.4);
+            mama.visible = into < 0.98;
+            mama.position.set(A.lerp(-2.2, 0, into), A.lerp(-0.6, HY - 1.2, A.smooth(into * 1.5)), A.lerp(2.2, -0.9, A.smooth((into - 0.4) / 0.6)));
+            mama.rotation.y = A.lerp(0.6, Math.PI, into);
+            mama.userData.pose(1 - into, into * 0.6, t * 1.2);
+            close = A.ease.in((t - 3.85) / 0.42);
+            cam.position.set(1.2 + Math.sin(t * 80) * shake, 2.2 + Math.cos(t * 60) * shake, 10);
+            cam.lookAt(0, 2.4, 0);
+          } else {
+            // the hatch stays shut; Тая waits beside it
+            mama.visible = false;
+            g.group.visible = false;
+            tayaSit.visible = true;
+            tayaSit.position.set(2.3, -0.05, 1.0);
+            tayaSit.rotation.y = -0.6;
+            close = 1;
+            const dim = 1 - A.smooth((t - 7) / 2.3) * 0.45;
+            work.intensity = 45 * dim;
+            back.intensity = 10;
+            cam.position.set(0.6, 1.6, 10.5 - (t - 7) * 0.15);
+            cam.lookAt(0.6, 1.8, 0);
+          }
+          hinge.rotation.y = A.lerp(-1.9, 0, close);
+          if (t < 7) {
+            work.intensity = 45;
+            back.intensity = t < 5 ? 30 : 10;
+          }
+          W3.blit(sc, cam, ctx);
+        } else {
+          const lt = t - 5.0;
+          espider.update({ phase: 0.2 + lt * 0.42, drill: lt });
+          espider.group.position.x = lt * 1.1;
+          const tip = new T.Vector3(espider.group.position.x + 4.3, 0, 3.7);
+          puff.position.set(tip.x - 1.5, 0, tip.z - 1.5);
+          puff.userData.update(lt, -0.4);
+          cam.position.set(espider.group.position.x + 7, 1.2, 12);
+          cam.lookAt(espider.group.position.x + 2.5, 3.2, 2);
+          W3.blit(es, cam, ctx);
+        }
+        W3.finish(ctx, t, { dustOpts: { seed: 61, alpha: 0.4 }, vignette: 0.78 });
+        [2.15, 5.0, 7.0].forEach((c) => {
+          const d = Math.max(0, 1 - Math.abs(t - c) / 0.14);
+          if (d > 0) {
+            ctx.fillStyle = A.hex("#0d0b18", d * 0.85);
+            ctx.fillRect(0, 0, 1080, 1920);
+          }
+        });
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(st, { t: DUR, duration: DUR, ease: "none", onUpdate: draw }, 0);
+      draw();
+      window.__timelines["s6"] = tl;
+    })();
+  </script>
+</template>

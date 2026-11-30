@@ -1,0 +1,140 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0d0b18;
+    }
+    #s1-cv {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #s1-year {
+      top: 260px;
+    }
+    #s1-year .n {
+      font-size: 190px;
+    }
+    #s1-depth {
+      top: 470px;
+    }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
+    <canvas id="s1-cv" width="1080" height="1920"></canvas>
+    <div id="s1-year" class="hf-big"><span class="n">209 ГОД</span></div>
+    <div id="s1-depth" class="hf-big light"><span class="w">−400 МЕТРОВ</span></div>
+  </div>
+  <script>
+    (function () {
+      const A = window.ART,
+        T = window.W3.T,
+        W3 = window.W3;
+      const DUR = 6.7;
+      const ctx = document.getElementById("s1-cv").getContext("2d");
+      const st = { t: 0 };
+
+      // set: Тая under a swinging work lamp, a rock ceiling close above
+      const sc = new T.Scene();
+      sc.background = new T.Color("#0b0914");
+      sc.fog = new T.FogExp2("#120e1e", 0.045);
+      sc.add(new T.HemisphereLight(0x6a5a90, 0x140c12, 0.7));
+      const fill = new T.DirectionalLight(0xffb070, 0.45);
+      fill.position.set(-2, 1, 8);
+      sc.add(fill);
+      const rim = new T.DirectionalLight(0x7a86ff, 0.7);
+      rim.position.set(5, 3, -5);
+      sc.add(rim);
+      const lampLight = new T.PointLight(0xffc27a, 55, 30, 2);
+      lampLight.castShadow = true;
+      lampLight.shadow.mapSize.set(1024, 1024);
+      sc.add(lampLight);
+      const lamp = new T.Group();
+      const shade = new T.Mesh(new T.ConeGeometry(0.45, 0.45, 20, 1, true), W3.mat("#1e1822", { side: T.DoubleSide }));
+      shade.position.y = 0.1;
+      const bulb = new T.Mesh(new T.SphereGeometry(0.13, 16, 12), W3.emissive("#ffd9a0", 4));
+      lamp.add(shade, bulb);
+      sc.add(lamp);
+      const cable = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 1, 6), W3.mat("#0a0810"));
+      sc.add(cable);
+
+      const ceilGlow = new T.PointLight(0xff9a50, 18, 16, 2);
+      ceilGlow.position.set(-1, 4.5, -2);
+      sc.add(ceilGlow);
+      const g = W3.girl();
+      sc.add(g.group);
+
+      // rock ceiling with hanging stalactites
+      const ceil = new T.Mesh(W3.rockify(new T.PlaneGeometry(40, 30, 80, 60), 1.4, 0.25, 11, "#231c38", "#3e3260"), W3.rockMat({ side: T.DoubleSide }));
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.set(0, 7.5, -4);
+      ceil.receiveShadow = true;
+      sc.add(ceil);
+      const R = A.rng(21);
+      for (let i = 0; i < 26; i++) {
+        const h = 0.8 + R() * 2.6;
+        const s = new T.Mesh(W3.rockify(new T.ConeGeometry(0.25 + R() * 0.4, h, 7, 3), 0.08, 2, i, "#2a2240", "#4a3d6e"), W3.rockMat());
+        s.rotation.x = Math.PI;
+        s.position.set(-9 + R() * 18, 7.4 - h / 2, -8 + R() * 10);
+        sc.add(s);
+      }
+      const drop = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), W3.emissive("#ffd98a", 1));
+      sc.add(drop);
+      const motes = W3.dust(220, [10, 9, 8], 3, "#ffd9a0", 0.035);
+      motes.position.set(-1.5, -2, 0);
+      sc.add(motes);
+
+      const cam = W3.camera(30);
+      const look = new T.Vector3();
+
+      function draw() {
+        const t = st.t;
+        const sw = Math.sin(t * 1.4) * 0.22;
+        const pivot = new T.Vector3(-2.3, 6.4, 0.6);
+        const bp = new T.Vector3(pivot.x + Math.sin(sw) * 4.6, pivot.y - Math.cos(sw) * 4.6, pivot.z);
+        lamp.position.copy(bp);
+        lamp.rotation.z = sw;
+        W3.placeSeg(cable, pivot, bp);
+        const flick = t < 0.5 ? 0.7 + 0.3 * Math.sin(t * 60) : 1;
+        lampLight.position.copy(bp).add(new T.Vector3(0, -0.15, 0));
+        lampLight.intensity = 55 * flick;
+        bulb.material.emissiveIntensity = 4 * flick;
+
+        const lookUp = A.key([[0, 0], [4.7, 0], [5.4, 1]], t);
+        const blink = Math.max(0, 1 - Math.abs(t - 3.1) / 0.09);
+        g.update({ lookUp, blink, tilt: Math.sin(t * 0.8) * 0.02, turn: Math.sin(t * 0.5) * 0.04 });
+
+        // push in, then tilt up to the ceiling she's never seen past; last beat whips up
+        const tilt = A.key([[0, 0], [4.6, 0], [6.2, 1]], t);
+        const whip = A.ease.in((t - 6.2) / 0.5);
+        const dist = A.key([[0, 10.5], [4.6, 9.4]], t, (k) => k);
+        cam.position.set(0.35, -0.3 + tilt * 0.6 + whip * 6, dist);
+        look.set(0, -0.35 + tilt * 9 + whip * 10, -2);
+        cam.lookAt(look);
+
+        const dp = (t * 0.8) % 1;
+        drop.position.set(1.4, 6.2 - dp * 8, -1);
+        motes.userData.update(t, 0.2);
+
+        W3.blit(sc, cam, ctx);
+        W3.finish(ctx, t, { dust: false, vignette: 0.75 });
+        const fade = A.clamp((t - 6.25) / 0.45, 0, 1);
+        if (fade > 0) {
+          ctx.fillStyle = A.hex("#0d0b18", fade);
+          ctx.fillRect(0, 0, 1080, 1920);
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(st, { t: DUR, duration: DUR, ease: "none", onUpdate: draw }, 0);
+      tl.fromTo("#s1-year", { opacity: 1, scale: 1.06, filter: "blur(3px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.6, ease: "power3.out" }, 0);
+      tl.fromTo("#s1-depth", { opacity: 0, y: 20, filter: "blur(10px)" }, { opacity: 0.92, y: 0, filter: "blur(0px)", duration: 0.5, ease: "power4.out" }, 0.9);
+      tl.to(["#s1-year", "#s1-depth"], { opacity: 0, scale: 1.04, filter: "blur(14px)", duration: 0.6, ease: "power2.in", stagger: 0.08 }, 2.05);
+      draw();
+      window.__timelines["s1"] = tl;
+    })();
+  </script>
+</template>

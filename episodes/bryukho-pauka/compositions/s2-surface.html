@@ -1,0 +1,141 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #b4553a;
+    }
+    #s2-cv {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #s2-num {
+      top: 300px;
+    }
+    #s2-num .n,
+    #s2-num .w {
+      color: #6e2618;
+      text-shadow: 0 4px 30px rgba(255, 230, 190, 0.35);
+    }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
+    <canvas id="s2-cv" width="1080" height="1920"></canvas>
+    <div id="s2-num" class="hf-big"><span class="n">4</span><span class="w">МИНУТЫ</span></div>
+  </div>
+  <script>
+    (function () {
+      const A = window.ART,
+        T = window.W3.T,
+        W3 = window.W3;
+      const DUR = 3.4;
+      const ctx = document.getElementById("s2-cv").getContext("2d");
+      const st = { t: 0 };
+
+      const sc = new T.Scene();
+      // scorched sky: a vertex-coloured dome
+      const skyGeo = new T.SphereGeometry(200, 32, 24);
+      const cols = [];
+      const top = new T.Color("#fff1da"),
+        mid = new T.Color("#f2b47a"),
+        low = new T.Color("#b4553a"),
+        tc = new T.Color();
+      const sp = skyGeo.attributes.position;
+      for (let i = 0; i < sp.count; i++) {
+        const y = sp.getY(i) / 200;
+        if (y > 0.25) tc.copy(mid).lerp(top, A.clamp((y - 0.25) / 0.6, 0, 1));
+        else tc.copy(low).lerp(mid, A.clamp((y + 0.05) / 0.3, 0, 1));
+        cols.push(tc.r, tc.g, tc.b);
+      }
+      skyGeo.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
+      sc.add(new T.Mesh(skyGeo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })));
+      sc.fog = new T.Fog("#d98a5a", 20, 140);
+      const sun = new T.Mesh(new T.SphereGeometry(9, 32, 24), new T.MeshBasicMaterial({ color: "#fffaf0", fog: false }));
+      sun.position.set(0, 34, -150);
+      sc.add(sun);
+      sc.add(new T.HemisphereLight(0xffe2c0, 0x5a2a28, 1.1));
+      const sunLight = new T.DirectionalLight(0xfff0dc, 2.4);
+      sunLight.position.set(0, 30, -100);
+      sc.add(sunLight);
+
+      // ash dunes
+      const dunes = W3.groundPlane(400, 300, 22, "#5a2a28", "#9a4a36", 7);
+      dunes.position.z = -100;
+      sc.add(dunes);
+      const near = W3.groundPlane(120, 60, 23, "#4a2224", "#7a3a30", 2);
+      near.position.set(0, 0.5, 10);
+      sc.add(near);
+      // dead pylons
+      const iron = W3.mat("#3a1c1c", { roughness: 0.8, metalness: 0.3 });
+      function pylon(x, z, h) {
+        const g = new T.Group();
+        const a = new T.Vector3(),
+          b = new T.Vector3();
+        const leg = (x0, z0, x1, y1, z1) => {
+          const m = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 1, 6), iron);
+          W3.placeSeg(m, a.set(x0, 0, z0), b.set(x1, y1, z1));
+          g.add(m);
+        };
+        leg(-h * 0.2, 0, 0, h, 0);
+        leg(h * 0.2, 0, 0, h, 0);
+        leg(0, -h * 0.15, 0, h, 0);
+        const arm = new T.Mesh(new T.BoxGeometry(h * 0.6, 0.25, 0.25), iron);
+        arm.position.y = h * 0.82;
+        arm.rotation.z = 0.12;
+        g.add(arm);
+        g.position.set(x, 0, z);
+        g.rotation.z = (x > 0 ? -1 : 1) * 0.08;
+        sc.add(g);
+      }
+      pylon(-14, -40, 16);
+      pylon(18, -70, 12);
+      pylon(-30, -95, 10);
+      // half-buried machine hull
+      const hull = new T.Mesh(new T.SphereGeometry(6, 24, 16), W3.mat("#5a2c22", { roughness: 0.9 }));
+      hull.scale.set(1.8, 0.7, 1);
+      hull.position.set(22, -2, -55);
+      sc.add(hull);
+      for (let k = 0; k < 3; k++) {
+        const p = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 4 + k, 8), W3.mat("#3a1a18"));
+        p.position.set(17 + k * 3, 2, -53 - k);
+        p.rotation.z = 0.2 * (k - 1);
+        sc.add(p);
+      }
+      const ash = W3.dust(300, [60, 20, 40], 9, "#2a1418", 0.12);
+      ash.material.blending = T.NormalBlending;
+      ash.position.set(0, 0, -10);
+      sc.add(ash);
+
+      const cam = W3.camera(42);
+      function draw() {
+        const t = st.t;
+        // enter: settling down from the sky; exit: plunge into the ground
+        const enter = 1 - A.ease.out4(t / 0.6);
+        const plunge = A.ease.in((t - 2.85) / 0.55);
+        cam.position.set(0, 3.2 + enter * 10 - plunge * 4, 14 - t * 1.2);
+        cam.lookAt(0, 9 + enter * 14 - plunge * 40, -100);
+        ash.userData.update(t, 0.5, 6);
+        W3.blit(sc, cam, ctx);
+        const v = sun.position.clone().project(cam);
+        const sx = (v.x * 0.5 + 0.5) * 1080,
+          sy = (-v.y * 0.5 + 0.5) * 1920;
+        A.glow(ctx, sx, sy, 900, "#fff6e6", 0.7);
+        W3.finish(ctx, t, { dust: false, vignette: 0.45 });
+        if (plunge > 0) {
+          ctx.fillStyle = A.hex("#1a0e12", plunge * 0.9);
+          ctx.fillRect(0, 0, 1080, 1920);
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(st, { t: DUR, duration: DUR, ease: "none", onUpdate: draw }, 0);
+      tl.fromTo("#s2-num", { opacity: 0, scale: 1.12, filter: "blur(16px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.35, ease: "power4.out" }, 1.95);
+      tl.to("#s2-num", { opacity: 0, scale: 1.04, filter: "blur(10px)", duration: 0.45, ease: "power2.in" }, 2.9);
+      draw();
+      window.__timelines["s2"] = tl;
+    })();
+  </script>
+</template>

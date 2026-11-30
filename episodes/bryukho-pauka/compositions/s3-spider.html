@@ -1,0 +1,229 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0d0b18;
+    }
+    #s3-cv {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #s3-pop {
+      top: 300px;
+    }
+    #s3-legs {
+      top: 300px;
+    }
+  </style>
+  <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
+    <canvas id="s3-cv" width="1080" height="1920"></canvas>
+    <div id="s3-pop" class="hf-big"><span class="n">580</span><span class="w">ЧЕЛОВЕК</span></div>
+    <div id="s3-legs" class="hf-big"><span class="n">8</span><span class="w">НОГ</span></div>
+  </div>
+  <script>
+    (function () {
+      const A = window.ART,
+        T = window.W3.T,
+        W3 = window.W3;
+      const DUR = 13.3;
+      const ctx = document.getElementById("s3-cv").getContext("2d");
+      const st = { t: 0 };
+      const SPEED = 0.933; // body speed that keeps planted feet still (stride 2 / 0.75 cycle * 0.35)
+      const sxAt = (t) => SPEED * t;
+
+      const sc = new T.Scene();
+      sc.background = new T.Color("#100c1c");
+      const fog = new T.FogExp2("#1c1630", 0.03);
+      sc.fog = fog;
+      sc.add(new T.HemisphereLight(0x8070b0, 0x140c18, 0.8));
+      const key = new T.DirectionalLight(0xffcfa0, 1.5);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
+      sc.add(key, key.target);
+      const rim = new T.DirectionalLight(0x7f8cff, 0.7);
+      rim.position.set(-10, 8, -12);
+      sc.add(rim);
+      [-12, 6, 24].forEach((x) => {
+        const l = new T.PointLight(0xff9a40, 25, 22, 2);
+        l.position.set(x, 9, -6);
+        sc.add(l);
+      });
+
+      // tunnel + floor
+      const tun = W3.tunnel(160, 10, 3, "#211a38", "#4a3d6e");
+      tun.position.set(10, 6, 0);
+      sc.add(tun);
+      const floor = W3.groundPlane(160, 22, 4, "#251e3c", "#3c3160", 0.9);
+      floor.position.x = 10;
+      sc.add(floor);
+      // vertical shaft with strata we fall through
+      const shaftGeo = new T.CylinderGeometry(4.2, 4.2, 70, 32, 70, true);
+      W3.rockify(shaftGeo, 0.6, 0.35, 8, "#000000", "#ffffff");
+      const strata = ["#17132a", "#1f1832", "#251c38", "#2a1d31", "#2f1b26", "#3a1c20"].map((c) => new T.Color(c));
+      const sCol = shaftGeo.attributes.color,
+        sPos = shaftGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const y = sPos.getY(i) + 35;
+        const band = Math.min(strata.length - 1, Math.floor(y / 11.7));
+        const shade = 0.75 + 0.5 * sCol.getX(i);
+        sCol.setXYZ(i, strata[band].r * shade * 3, strata[band].g * shade * 3, strata[band].b * shade * 3);
+      }
+      const shaft = new T.Mesh(shaftGeo, W3.rockMat({ side: T.BackSide }));
+      shaft.position.set(3, 16 + 35, 14);
+      sc.add(shaft);
+      // a buried city in the wall of the shaft
+      const winM = W3.emissive("#ffa040", 0.6);
+      for (let k = 0; k < 7; k++) {
+        const a = k * 0.9;
+        const b = new T.Mesh(new T.BoxGeometry(2.2, 3.5, 2.2), W3.mat("#1c1222"));
+        b.position.set(3 + Math.cos(a) * 4.6, 46 + (k % 3), 14 + Math.sin(a) * 4.6);
+        b.lookAt(3, b.position.y, 14);
+        sc.add(b);
+        for (let w = 0; w < 3; w++) {
+          const win = new T.Mesh(new T.PlaneGeometry(1.4, 0.25), winM);
+          win.position.set(0, -1 + w * 0.8, 1.12);
+          b.add(win);
+        }
+      }
+      shaft.renderOrder = 1;
+
+      // the Spider
+      const sp = W3.spider();
+      sc.add(sp.group);
+      // rock face ahead of the drill
+      const face = W3.boulder(9, 31, "#1e1834", "#3a2e58");
+      sc.add(face);
+
+      // drill sparks
+      const NS = 160;
+      const sparkGeo = new T.BufferGeometry();
+      const sparkArr = new Float32Array(NS * 3);
+      sparkGeo.setAttribute("position", new T.BufferAttribute(sparkArr, 3));
+      const sparks = new T.Points(sparkGeo, new T.PointsMaterial({ color: "#ffcf70", size: 0.09, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      sc.add(sparks);
+      const SR = A.rng(17);
+      const sparkSeed = [];
+      for (let i = 0; i < NS; i++) sparkSeed.push([0.3 + SR() * 0.5, SR(), -2 - SR() * 6, -1 + SR() * 6, -3 + SR() * 6]);
+      const drillGlow = new T.PointLight(0xffa040, 40, 10, 2);
+      sc.add(drillGlow);
+
+      // collapse behind
+      const CR = A.rng(580);
+      const rocks = [];
+      for (let i = 0; i < 46; i++) {
+        const late = i > 18;
+        const r = (late ? 0.6 : 0.35) + CR() * (late ? 1.2 : 0.6);
+        const m = W3.boulder(r, 100 + i, "#2c2448", "#55487a");
+        const ts = late ? 10.8 + CR() * 2.3 : CR() * 11;
+        rocks.push({ m, r, ts, x: sxAt(ts) - 6 - CR() * 8, z: -6 + CR() * 12, spin: CR() * 4 });
+        sc.add(m);
+      }
+      const motes = W3.dust(400, [40, 14, 20], 31, "#c9b8e8", 0.05);
+      sc.add(motes);
+
+      const headlamp = new T.PointLight(0xffb070, 60, 18, 1.6);
+      sc.add(headlamp);
+      const cam = W3.camera(40);
+      const P = new T.Vector3(),
+        L = new T.Vector3();
+      // camera shots after the dive: [t, pos (relative to spider x), target]
+      const shots = [
+        [1.9, [3, 4.5, 21], [0.5, 3.6, 0]],
+        [3.55, [2.6, 4.6, 23], [0.5, 3.6, 0]],
+        [4.3, [-1.9, 3.5, 5.6], [-2.7, 3.4, 2.2]],
+        [4.95, [-2.1, 3.5, 5.2], [-2.8, 3.4, 2.2]],
+        [5.6, [6, 2.4, 17], [0, 4.2, 0]],
+        [8.0, [7, 2.6, 16], [0.5, 4.2, 0]],
+        [8.7, [8.2, 4.0, 5.5], [5.4, 3.4, 0]],
+        [10.85, [8.4, 4.1, 5.0], [5.6, 3.4, 0]],
+        [11.6, [-5, 5, 13], [-12, 3.5, 0]],
+        [13.3, [-5.5, 5.4, 12], [-13, 3.5, 0]],
+      ];
+      function draw() {
+        const t = st.t;
+        const sx = sxAt(t);
+        sp.group.position.x = sx;
+        sp.update({ phase: t * 0.35, drill: t });
+        face.position.set(sx + 5.7 + 8.4, 5, 0);
+        key.position.set(sx + 6, 18, 12);
+        key.target.position.set(sx, 0, 0);
+
+        if (t < 1.9) {
+          // crane down from the tunnel roof onto the walking machine
+          const k = A.ease.out(t / 1.9);
+          P.set(sx + A.lerp(-3, 3, k), A.lerp(14.5, 4.5, k), A.lerp(7, 21, k));
+          L.set(sx + A.lerp(-1.5, 0.5, k), A.lerp(1.5, 3.6, k), 0);
+        } else {
+          const pos = A.key(shots.map(([tt, p]) => [tt, p]), t);
+          const tg = A.key(shots.map(([tt, , g]) => [tt, g]), t);
+          P.set(sx + pos[0], pos[1], pos[2]);
+          L.set(sx + tg[0], tg[1], tg[2]);
+        }
+        const shake = (t > 8.6 && t < 10.9 ? 0.04 : 0) + (t > 11 ? 0.12 * A.smooth((t - 11) / 0.6) : 0);
+        P.x += Math.sin(t * 71) * shake;
+        P.y += Math.cos(t * 53) * shake;
+        cam.position.copy(P);
+        cam.lookAt(L);
+        headlamp.position.copy(P).add(new T.Vector3(0, -3, 0));
+        headlamp.intensity = 0;
+
+        // sparks from the drill tip
+        const tip = sp.drillTip();
+        drillGlow.position.copy(tip);
+        for (let i = 0; i < NS; i++) {
+          const [life, born, vx, vy, vz] = sparkSeed[i];
+          const age = (t + born * life) % life;
+          sparkArr[i * 3] = tip.x + vx * age;
+          sparkArr[i * 3 + 1] = tip.y + vy * age - 6 * age * age;
+          sparkArr[i * 3 + 2] = tip.z + vz * age;
+        }
+        sparkGeo.attributes.position.needsUpdate = true;
+
+        rocks.forEach((r) => {
+          const a = t - r.ts;
+          if (a < 0) {
+            r.m.visible = false;
+            return;
+          }
+          r.m.visible = true;
+          const y = Math.max(r.r * 0.7, 15 - 0.5 * 26 * a * a);
+          r.m.position.set(r.x, y, r.z);
+          r.m.rotation.set(a * r.spin, a * r.spin * 0.7, 0);
+        });
+        fog.density = 0.03 + A.smooth((t - 11) / 2) * 0.03;
+        motes.position.x = sx - 20;
+        motes.userData.update(t, 0.4, -0.3);
+
+        W3.blit(sc, cam, ctx);
+        const cloud = A.smooth((t - 10.9) / 1.6);
+        if (cloud > 0) A.glow(ctx, 380, 1200, 1100, "#6a5a8e", 0.55 * cloud);
+        W3.finish(ctx, t, { dust: false, vignette: 0.7 });
+        const out = A.smooth((t - 12.55) / 0.75);
+        if (out > 0) {
+          ctx.fillStyle = A.hex("#4a3d62", out);
+          ctx.fillRect(0, 0, 1080, 1920);
+        }
+        const dark = 1 - A.smooth(t / 0.35);
+        if (dark > 0) {
+          ctx.fillStyle = A.hex("#0d0b18", dark * 0.7);
+          ctx.fillRect(0, 0, 1080, 1920);
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(st, { t: DUR, duration: DUR, ease: "none", onUpdate: draw }, 0);
+      tl.fromTo("#s3-pop", { opacity: 0, scale: 1.14, filter: "blur(18px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.35, ease: "power4.out" }, 1.72);
+      tl.to("#s3-pop", { opacity: 0, scale: 1.04, filter: "blur(14px)", duration: 0.5, ease: "power2.in" }, 3.3);
+      tl.fromTo("#s3-legs", { opacity: 0, scale: 1.14, filter: "blur(18px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.35, ease: "power4.out" }, 6.75);
+      tl.to("#s3-legs", { opacity: 0, scale: 1.04, filter: "blur(14px)", duration: 0.5, ease: "power2.in" }, 7.75);
+      draw();
+      window.__timelines["s3"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,220 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0d0b18;
+    }
+    #s7-cv {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #s7-years {
+      top: 300px;
+    }
+    #s7-end {
+      position: absolute;
+      left: 140px;
+      right: 140px;
+      top: 560px;
+      text-align: center;
+      font-family: var(--font-display), sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      opacity: 0;
+    }
+    #s7-end-title {
+      display: block;
+      font-size: 150px;
+      line-height: 1;
+      color: var(--color-ink);
+      letter-spacing: 0.02em;
+    }
+    #s7-end-ep {
+      display: block;
+      margin-top: 34px;
+      font-size: 64px;
+      letter-spacing: 0.3em;
+      color: var(--color-accent);
+    }
+    #s7-end-next {
+      display: block;
+      margin-top: 90px;
+      font-family: var(--font-display), sans-serif;
+      font-weight: 500;
+      font-size: 46px;
+      letter-spacing: 0.16em;
+      color: rgba(243, 230, 207, 0.7);
+    }
+  </style>
+  <div id="root" data-composition-id="s7" data-width="1080" data-height="1920">
+    <canvas id="s7-cv" width="1080" height="1920"></canvas>
+    <div id="s7-years" class="hf-big"><span class="n">209</span><span class="w">ЛЕТ</span></div>
+    <div id="s7-end">
+      <span id="s7-end-title">БРЮХО<br />ПАУКА</span>
+      <span id="s7-end-ep">СЕРИЯ 1</span>
+      <span id="s7-end-next">ПРОДОЛЖЕНИЕ СЛЕДУЕТ</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const A = window.ART,
+        T = window.W3.T,
+        W3 = window.W3;
+      const DUR = 17.2;
+      const ctx = document.getElementById("s7-cv").getContext("2d");
+      const st = { t: 0 };
+      const KNOCKS = [9.18, 9.63, 10.08];
+      const SPEED = 0.933;
+      function phaseAt(t) {
+        if (t < 0.6) return 0.35 * t;
+        const u = Math.min(t - 0.6, 0.8);
+        return 0.21 + 0.35 * (u - (u * u) / 1.6);
+      }
+
+      /* ---------- the tunnel: the Spider halts ---------- */
+      const sc = new T.Scene();
+      sc.background = new T.Color("#100c1c");
+      sc.fog = new T.FogExp2("#1c1630", 0.032);
+      sc.add(new T.HemisphereLight(0x8070b0, 0x140c18, 0.75));
+      const key = new T.DirectionalLight(0xffcfa0, 1.3);
+      key.position.set(6, 18, 12);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
+      sc.add(key);
+      const tun = W3.tunnel(120, 10, 3, "#211a38", "#4a3d6e");
+      tun.position.set(0, 6, 0);
+      sc.add(tun);
+      const floor = W3.groundPlane(120, 22, 4, "#251e3c", "#3c3160", 0.9);
+      sc.add(floor);
+      const sp = W3.spider();
+      sc.add(sp.group);
+      const face = W3.boulder(9, 31, "#1e1834", "#3a2e58");
+      sc.add(face);
+      const settle = W3.dust(400, [40, 14, 20], 71, "#c9b8e8", 0.05);
+      settle.position.x = -20;
+      sc.add(settle);
+
+      /* ---------- Тая under the steel ceiling ---------- */
+      const gs = new T.Scene();
+      gs.background = new T.Color("#0c0912");
+      gs.fog = new T.FogExp2("#120c16", 0.04);
+      gs.add(new T.HemisphereLight(0x6a5a90, 0x100810, 0.5));
+      const lamp = new T.PointLight(0xffb070, 30, 20, 1.8);
+      lamp.position.set(2.6, 3.2, 3.5);
+      lamp.castShadow = true;
+      gs.add(lamp);
+      const rimL = new T.DirectionalLight(0x7a86ff, 0.6);
+      rimL.position.set(-4, 2, -4);
+      gs.add(rimL);
+      const g = W3.girl();
+      gs.add(g.group);
+      const crackTex = W3.canvasTex(1024, 1024, () => {});
+      let painted = -1;
+      function paintCracks(hits) {
+        if (hits === painted) return;
+        painted = hits;
+        const x = crackTex.userData.ctx;
+        x.fillStyle = "#3a2628";
+        x.fillRect(0, 0, 1024, 1024);
+        x.strokeStyle = "#1e1214";
+        x.lineWidth = 12;
+        for (let k = 0; k < 5; k++) {
+          x.beginPath();
+          x.moveTo(k * 256, 0);
+          x.lineTo(k * 256, 1024);
+          x.stroke();
+        }
+        x.fillStyle = "#5a4042";
+        for (let k = 0; k < 40; k++) {
+          x.beginPath();
+          x.arc((k % 8) * 128 + 64, Math.floor(k / 8) * 220 + 60, 10, 0, 6.283);
+          x.fill();
+        }
+        x.strokeStyle = "rgba(240,225,200,0.9)";
+        x.lineWidth = 6;
+        const cracks = [
+          [[512, 512], [470, 380], [500, 250], [430, 90]],
+          [[512, 512], [620, 420], [610, 280], [720, 120]],
+          [[512, 512], [380, 560], [260, 520], [150, 600]],
+        ];
+        for (let h = 0; h < hits; h++) {
+          x.beginPath();
+          cracks[h].forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
+          x.stroke();
+        }
+        crackTex.needsUpdate = true;
+      }
+      const ceil = new T.Mesh(new T.PlaneGeometry(14, 14), new T.MeshStandardMaterial({ map: crackTex, roughness: 0.6, metalness: 0.45 }));
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.set(0, 4.6, -1);
+      ceil.receiveShadow = true;
+      gs.add(ceil);
+      const trickle = W3.dust(260, [2.4, 5, 2.4], 77, "#d8c8b0", 0.05);
+      trickle.material.blending = T.NormalBlending;
+      trickle.position.set(0, -0.6, 0.6);
+      gs.add(trickle);
+
+      const cam = W3.camera(40);
+      function draw() {
+        const t = st.t;
+        if (t >= 12.2) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.fillStyle = "#0d0b18";
+          ctx.fillRect(0, 0, 1080, 1920);
+          return;
+        }
+        if (t < 5.5) {
+          const ph = phaseAt(t);
+          const sx = (ph / 0.35) * SPEED;
+          sp.group.position.x = sx;
+          sp.update({ phase: ph, drill: ph / 0.35, eyes: 1 - A.smooth((t - 1.4) / 1.8) * 0.6, windows: 0.75 + 0.25 * Math.sin(t * 2) });
+          face.position.set(sx + 5.7 + 8.4, 5, 0);
+          settle.userData.update(t, 0.4 - A.smooth(t / 3) * 0.32, -0.1);
+          const push = A.ease.inOut((t - 1.2) / 4.3);
+          cam.position.set(sx + 3 - push * 0.8, 4.4, 22 - push * 6);
+          cam.lookAt(sx + 0.5, 3.8, 0);
+          W3.blit(sc, cam, ctx);
+        } else {
+          const hits = KNOCKS.filter((k) => t >= k).length;
+          paintCracks(hits);
+          let shake = 0;
+          KNOCKS.forEach((k) => {
+            const a = t - k;
+            if (a >= 0 && a < 0.4) shake += 0.09 * Math.exp(-a * 12);
+          });
+          g.update({ lookUp: 1, brows: 0.04 * hits, mouth: 0.4 * hits });
+          trickle.userData.update(t, 1.2 + hits * 0.8);
+          trickle.material.opacity = 0.5 + hits * 0.15;
+          const z = 10.5 - A.ease.inOut((t - 5.5) / 6.5) * 1.4;
+          cam.position.set(0.3 + Math.sin(t * 90) * shake, -1.6 + Math.cos(t * 70) * shake, z);
+          cam.lookAt(0, 1.8, 0);
+          W3.blit(gs, cam, ctx);
+          KNOCKS.forEach((k) => {
+            const a = t - k;
+            if (a >= 0 && a < 1.2) A.glow(ctx, 540, 260, 300 + a * 400, "#cdbfa8", 0.45 * (1 - a / 1.2));
+          });
+        }
+        W3.finish(ctx, t, { dust: false, vignette: 0.8 });
+        const d = Math.max(0, 1 - Math.abs(t - 5.5) / 0.16);
+        if (d > 0) {
+          ctx.fillStyle = A.hex("#0d0b18", d * 0.9);
+          ctx.fillRect(0, 0, 1080, 1920);
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(st, { t: DUR, duration: DUR, ease: "none", onUpdate: draw }, 0);
+      tl.fromTo("#s7-years", { opacity: 0, scale: 1.14, filter: "blur(18px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.4, ease: "power4.out" }, 3.35);
+      tl.to("#s7-years", { opacity: 0, scale: 1.04, filter: "blur(14px)", duration: 0.6, ease: "power2.in" }, 4.8);
+      tl.fromTo("#s7-end", { opacity: 0, y: 30, filter: "blur(12px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: "power3.out" }, 12.6);
+      draw();
+      window.__timelines["s7"] = tl;
+    })();
+  </script>
+</template>
